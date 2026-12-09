@@ -249,6 +249,17 @@ export declare class MasterBar {
      */
     anacrusisOffset: number;
     /**
+     * Whether this bar closes a repeat which jumps back to a pick-up bar.
+     * @remarks
+     * In printed music the last bar of such a repeat only contains the beats missing from the pick-up bar,
+     * together they form one full bar. Like the pick-up bar, this bar then only plays for the duration of its
+     * content (if it is shorter than the time signature), so the repeat continues without a gap.
+     * The content starts on beat 1, hence no {@link anacrusisOffset} applies. Computed during {@link Score.finish}.
+     * @json_ignore
+     * @internal
+     */
+    isAnacrusisComplement: boolean;
+    /**
      * Gets a percentual scale for the size of the bars when displayed in a multi-track layout.
      */
     displayScale: number;

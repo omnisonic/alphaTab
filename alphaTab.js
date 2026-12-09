@@ -191,8 +191,8 @@
 	*/
 	var VersionInfo = class VersionInfo {
 		static version = "1.9.0";
-		static date = "2026-11-23T17:32:47.046Z";
-		static commit = "8578315c092e02bb506814e51ed4a5c928821f45";
+		static date = "2026-12-09T00:53:37.600Z";
+		static commit = "3cee1aad4a61b07a0537982722deed900a3360e2";
 		static print(print) {
 			print(`alphaTab ${VersionInfo.version}`);
 			print(`commit: ${VersionInfo.commit}`);
@@ -2739,6 +2739,17 @@
 		*/
 		anacrusisOffset = 0;
 		/**
+		* Whether this bar closes a repeat which jumps back to a pick-up bar.
+		* @remarks
+		* In printed music the last bar of such a repeat only contains the beats missing from the pick-up bar,
+		* together they form one full bar. Like the pick-up bar, this bar then only plays for the duration of its
+		* content (if it is shorter than the time signature), so the repeat continues without a gap.
+		* The content starts on beat 1, hence no {@link anacrusisOffset} applies. Computed during {@link Score.finish}.
+		* @json_ignore
+		* @internal
+		*/
+		isAnacrusisComplement = false;
+		/**
 		* Gets a percentual scale for the size of the bars when displayed in a multi-track layout.
 		*/
 		displayScale = 1;
@@ -2755,15 +2766,17 @@
 		* Calculates the time spent in this bar. (unit: midi ticks)
 		*/
 		calculateDuration(respectAnacrusis = true) {
-			if (this.isAnacrusis && respectAnacrusis) {
+			const nominalDuration = this.timeSignatureNumerator * MidiUtils.valueToTicks(this.timeSignatureDenominator);
+			if (respectAnacrusis && (this.isAnacrusis || this.isAnacrusisComplement)) {
 				let duration = 0;
 				for (const track of this.score.tracks) for (const staff of track.staves) {
 					const barDuration = this.index < staff.bars.length ? staff.bars[this.index].calculateDuration() : 0;
 					if (barDuration > duration) duration = barDuration;
 				}
+				if (this.isAnacrusisComplement && (duration <= 0 || duration > nominalDuration)) return nominalDuration;
 				return duration;
 			}
-			return this.timeSignatureNumerator * MidiUtils.valueToTicks(this.timeSignatureDenominator);
+			return nominalDuration;
 		}
 		/**
 		* Adds a fermata to the masterbar.
@@ -3831,6 +3844,11 @@
 		finish(settings) {
 			const sharedDataBag = /* @__PURE__ */ new Map();
 			for (const t of this.tracks) t.finish(settings, sharedDataBag);
+			this.rebuildRepeatGroups();
+			for (const mb of this.masterBars) {
+				const opening = mb.repeatGroup?.opening;
+				mb.isAnacrusisComplement = mb.isRepeatEnd && !mb.isAnacrusis && !!opening && opening !== mb && opening.isAnacrusis;
+			}
 			let barNumber = 1;
 			for (const mb of this.masterBars) {
 				if (mb.isAnacrusis) mb._realBarNumber = NaN;
