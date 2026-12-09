@@ -434,6 +434,15 @@ export class Score {
             t.finish(settings, sharedDataBag);
         }
 
+        // the bars closing a repeat back to a pick-up bar complete the pick-up bar to a full bar.
+        // some importers set the repeat flags after adding the bars, so the groups need to be up to date first.
+        this.rebuildRepeatGroups();
+        for (const mb of this.masterBars) {
+            const opening = mb.repeatGroup?.opening;
+            mb.isAnacrusisComplement =
+                mb.isRepeatEnd && !mb.isAnacrusis && !!opening && opening !== mb && opening.isAnacrusis;
+        }
+
         let barNumber = 1;
         for (const mb of this.masterBars) {
             if (mb.isAnacrusis) {

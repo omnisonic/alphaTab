@@ -1969,6 +1969,50 @@ describe('MidiFileGeneratorTest', () => {
                 '480:1 1440:0 2400:1 3360:0 4320:1 5280:0 6240:1 7200:0 8160:1'
             );
         });
+
+        it('anacrusis-complement-repeat', () => {
+            // 1 beat pick-up in 3/4, the repeat closes with the missing 2 beats: no gap when jumping back
+            testMetronome(
+                '\\ts 3 4 \\ac 3.3.4 | 3.3.4*3 | \\rc 2 3.3.2',
+                '0:2 960:0 1920:1 2880:2 3840:0 4800:1 5760:2 6720:0 7680:1 8640:2 9600:0 10560:1'
+            );
+        });
+
+        it('anacrusis-complement-padded', () => {
+            // a closing bar filled up with rests keeps the full length
+            testMetronome(
+                '\\ts 3 4 \\ac 3.3.4 | \\rc 2 3.3.2 r.4',
+                '0:2 960:0 1920:1 2880:2 3840:2 4800:0 5760:1 6720:2'
+            );
+        });
+
+        it('repeat-without-anacrusis', () => {
+            // incomplete closing bars without a pick-up keep the full length
+            testMetronome(
+                '\\ts 3 4 3.3.4*3 | \\rc 2 3.3.2',
+                '0:0 960:1 1920:2 2880:0 3840:1 4800:2 5760:0 6720:1 7680:2 8640:0 9600:1 10560:2'
+            );
+        });
+    });
+
+    describe('anacrusis-complement', () => {
+        it('only-closing-bar-of-pickup-repeat', () => {
+            const score: Score = parseTex(
+                '\\ts 3 4 \\ac 3.3.4 | 3.3.4*3 | \\rc 2 3.3.2 | \\ro 3.3.4*3 | \\rc 2 3.3.2'
+            );
+            expect(score.masterBars.map(mb => mb.isAnacrusisComplement).join(',')).toBe(
+                'false,false,true,false,false'
+            );
+            expect(score.masterBars.map(mb => mb.calculateDuration()).join(',')).toBe('960,2880,1920,2880,2880');
+            expect(score.masterBars.map(mb => mb.start).join(',')).toBe('0,960,3840,5760,8640');
+        });
+
+        it('alternate-endings', () => {
+            // only the first ending jumps back to the pick-up, the second ending keeps the full length
+            const score: Score = parseTex('\\ts 3 4 \\ac 3.3.4 | 3.3.4*3 | \\ae 1 \\rc 2 3.3.2 | \\ae 2 3.3.2.');
+            expect(score.masterBars.map(mb => mb.isAnacrusisComplement).join(',')).toBe('false,false,true,false');
+            expect(score.masterBars.map(mb => mb.calculateDuration()).join(',')).toBe('960,2880,1920,2880');
+        });
     });
 
     it('anacrusis-tempo-automation', () => {

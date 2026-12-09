@@ -423,6 +423,18 @@ export class MasterBar {
     public anacrusisOffset: number = 0;
 
     /**
+     * Whether this bar closes a repeat which jumps back to a pick-up bar.
+     * @remarks
+     * In printed music the last bar of such a repeat only contains the beats missing from the pick-up bar,
+     * together they form one full bar. Like the pick-up bar, this bar then only plays for the duration of its
+     * content (if it is shorter than the time signature), so the repeat continues without a gap.
+     * The content starts on beat 1, hence no {@link anacrusisOffset} applies. Computed during {@link Score.finish}.
+     * @json_ignore
+     * @internal
+     */
+    public isAnacrusisComplement: boolean = false;
+
+    /**
      * Gets a percentual scale for the size of the bars when displayed in a multi-track layout.
      */
     public displayScale: number = 1;
@@ -442,7 +454,8 @@ export class MasterBar {
      * Calculates the time spent in this bar. (unit: midi ticks)
      */
     public calculateDuration(respectAnacrusis: boolean = true): number {
-        if (this.isAnacrusis && respectAnacrusis) {
+        const nominalDuration = this.timeSignatureNumerator * MidiUtils.valueToTicks(this.timeSignatureDenominator);
+        if (respectAnacrusis && (this.isAnacrusis || this.isAnacrusisComplement)) {
             let duration: number = 0;
             for (const track of this.score.tracks) {
                 for (const staff of track.staves) {
@@ -453,9 +466,13 @@ export class MasterBar {
                     }
                 }
             }
+            // the closing bar only gets shorter: empty or overfull bars keep the length of the time signature.
+            if (this.isAnacrusisComplement && (duration <= 0 || duration > nominalDuration)) {
+                return nominalDuration;
+            }
             return duration;
         }
-        return this.timeSignatureNumerator * MidiUtils.valueToTicks(this.timeSignatureDenominator);
+        return nominalDuration;
     }
 
     /**
