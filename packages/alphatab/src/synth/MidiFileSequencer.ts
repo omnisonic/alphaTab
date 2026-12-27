@@ -218,9 +218,13 @@ export class MidiFileSequencer {
         const overshoot = Math.max(0, state.currentTime - state.playbackRangeEndTime);
         const target = start + (loopLength > 0 ? overshoot % loopLength : 0);
 
+        // Event times are accumulated event by event while the range start is calculated from
+        // the last tempo change, so an event right on the range start can be a rounding error
+        // before it. The tolerance (far below one tick) keeps it in the pass.
+        const replayEnd = start - 0.001;
         let index = 0;
         const data = state.synthData;
-        while (index < data.length && data[index].time < start) {
+        while (index < data.length && data[index].time < replayEnd) {
             const e = data[index];
             switch (e.event.type) {
                 case MidiEventType.ControlChange:

@@ -7,6 +7,7 @@ import {
 } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
+import { MidiEventType, type NoteOnEvent } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
@@ -121,10 +122,10 @@ class BufferedOutput implements ISynthOutput {
  * loop point, and the reported position jumps back exactly when the wrap is heard.
  */
 describe('SeamlessLoop', () => {
-    async function setup() {
+    async function setup(bpm: number = 120, bars: number = 4) {
         const data = await TestPlatform.loadFile('test-data/audio/default.sf2');
         // 120 bpm, 4/4: one quarter = 500ms, one bar = 2000ms
-        const tex = '\\tempo 120 \\instrument 25 . ' + '3.3.4 3.3.4 3.3.4 3.3.4 | '.repeat(4);
+        const tex = `\\tempo ${bpm} \\instrument 25 . ` + '3.3.4 3.3.4 3.3.4 3.3.4 | '.repeat(bars);
         const score = ScoreLoader.loadAlphaTex(tex);
         const midi = new MidiFile();
         new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi)).generate();
@@ -209,6 +210,39 @@ describe('SeamlessLoop', () => {
         }
         expect(maxRun).toBeLessThan(Math.round(SAMPLE_RATE * 0.005));
     });
+
+    // At tempos where a tick isn't a round number of milliseconds, the accumulated event
+    // times can end up a rounding error before the range start time.
+    for (const bpm of [72, 90, 110, 120, 132]) {
+        it(`plays the first note of the range on every pass (${bpm} bpm)`, async () => {
+            const barTicks = 4 * TICKS_PER_QUARTER;
+            for (const bar of [1, 4, 5, 8]) {
+                const { synth, output } = await setup(bpm, 10);
+                const range = loopRange(bar * 4, bar * 4 + 4);
+                synth.playbackRange = range;
+                synth.isLooping = true;
+                synth.tickPosition = range.startTick;
+                synth.midiEventsPlayedFilter = [MidiEventType.NoteOn];
+
+                const played: number[] = [];
+                synth.midiEventsPlayed.on(e => {
+                    // events are reported latest first
+                    for (const n of [...e.events].reverse()) {
+                        played.push((n as NoteOnEvent).tick - range.startTick);
+                    }
+                });
+                synth.play();
+                const passFrames = ((4 * 60) / bpm) * SAMPLE_RATE;
+                while (output.wallFrames < passFrames * 3.5) {
+                    output.tick();
+                }
+
+                expect(played.length).toBeGreaterThanOrEqual(12);
+                const expected = played.map((_, i) => (i * TICKS_PER_QUARTER) % barTicks);
+                expect(played).toEqual(expected);
+            }
+        });
+    }
 
     it('a seek while a wrap is pending discards it', async () => {
         const { synth, output } = await setup();
