@@ -187,8 +187,8 @@ class AlphaTabError extends Error {
 */
 class VersionInfo {
 	static version = "1.9.0";
-	static date = "2026-12-09T00:53:37.600Z";
-	static commit = "3cee1aad4a61b07a0537982722deed900a3360e2";
+	static date = "2026-12-27T16:29:04.251Z";
+	static commit = "80071d32c24e4c75bd938c14df2a9b760d94a80a";
 	static print(print) {
 		print(`alphaTab ${VersionInfo.version}`);
 		print(`commit: ${VersionInfo.commit}`);
@@ -37102,9 +37102,10 @@ class MidiFileSequencer {
 		const loopLength = state.playbackRangeEndTime - start;
 		const overshoot = Math.max(0, state.currentTime - state.playbackRangeEndTime);
 		const target = start + (loopLength > 0 ? overshoot % loopLength : 0);
+		const replayEnd = start - .001;
 		let index = 0;
 		const data = state.synthData;
-		while (index < data.length && data[index].time < start) {
+		while (index < data.length && data[index].time < replayEnd) {
 			const e = data[index];
 			switch (e.event.type) {
 				case MidiEventType.ControlChange:
