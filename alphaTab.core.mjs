@@ -187,8 +187,8 @@ class AlphaTabError extends Error {
 */
 class VersionInfo {
 	static version = "1.9.0";
-	static date = "2026-12-27T16:29:04.251Z";
-	static commit = "80071d32c24e4c75bd938c14df2a9b760d94a80a";
+	static date = "2026-12-31T20:44:31.848Z";
+	static commit = "25f887e7a18516f22f0380b69559c9cebcff02a2";
 	static print(print) {
 		print(`alphaTab ${VersionInfo.version}`);
 		print(`commit: ${VersionInfo.commit}`);
@@ -20716,7 +20716,8 @@ class GpifParser {
 		for (const c of diagram.childElements()) switch (c.localName) {
 			case "Fret":
 				const guitarString = GpifParser._parseIntSafe(c.getAttribute("string"), 0);
-				chord.strings[stringCount - guitarString - 1] = baseFret + GpifParser._parseIntSafe(c.getAttribute("fret"), 0);
+				const diagramFret = GpifParser._parseIntSafe(c.getAttribute("fret"), 0);
+				chord.strings[stringCount - guitarString - 1] = diagramFret === 0 ? 0 : baseFret + diagramFret;
 				break;
 			case "Fingering":
 				const existingFingers = /* @__PURE__ */ new Map();
@@ -53422,6 +53423,7 @@ class ChordDiagramGlyph extends EffectGlyph {
 	_textRow = 0;
 	_fretRow = 0;
 	_firstFretSpacing = 0;
+	_stringSpacing = 0;
 	_center;
 	_fontElement;
 	constructor(x, y, chord, fontElement, center = false) {
@@ -53438,10 +53440,11 @@ class ChordDiagramGlyph extends EffectGlyph {
 		this.height = this._textRow;
 		this.width = 2 * this.renderer.smuflMetrics.chordDiagramPaddingX;
 		if (this.renderer.settings.notation.isNotationElementVisible(NotationElement.ChordDiagramFretboardNumbers)) {
-			if (this._chord.firstFret > 1) this._firstFretSpacing = this.renderer.smuflMetrics.chordDiagramFretSpacing;
+			this._stringSpacing = this.renderer.smuflMetrics.chordDiagramStringSpacing * (this._chord.strings.some((f) => f >= 10) ? 1.5 : 1);
+			if (this._chord.firstFret > 1) this._firstFretSpacing = this.renderer.smuflMetrics.chordDiagramFretSpacing * (this._chord.firstFret >= 10 ? 1.5 : 1);
 			else this._firstFretSpacing = 0;
 			this.height += this._fretRow + ChordDiagramGlyph._frets * this.renderer.smuflMetrics.chordDiagramFretSpacing + 2 * this.renderer.smuflMetrics.chordDiagramPaddingY;
-			this.width += this._firstFretSpacing + (this._chord.strings.length - 1) * this.renderer.smuflMetrics.chordDiagramStringSpacing;
+			this.width += this._firstFretSpacing + (this._chord.strings.length - 1) * this._stringSpacing;
 		} else if (this._chord.showName) {
 			const canvas = this.renderer.scoreRenderer.canvas;
 			canvas.font = font;
@@ -53469,7 +53472,7 @@ class ChordDiagramGlyph extends EffectGlyph {
 	_paintFretboard(cx, cy, canvas, w) {
 		cy += this._textRow;
 		const res = this.renderer.resources;
-		const stringSpacing = this.renderer.smuflMetrics.chordDiagramStringSpacing;
+		const stringSpacing = this._stringSpacing;
 		const fretSpacing = this.renderer.smuflMetrics.chordDiagramFretSpacing;
 		const circleHeight = res.engravingSettings.glyphHeights.get(MusicFontSymbol.FretboardFilledCircle);
 		const circleTopOffset = res.engravingSettings.glyphTop.get(MusicFontSymbol.FretboardFilledCircle);
@@ -53481,13 +53484,10 @@ class ChordDiagramGlyph extends EffectGlyph {
 		for (let i = 0; i < this._chord.strings.length; i++) {
 			const x = cx + i * stringSpacing;
 			const y = cy + this._fretRow / 2;
-			let fret = this._chord.strings[this._chord.strings.length - i - 1];
+			const fret = this._chord.strings[this._chord.strings.length - i - 1];
 			if (fret < 0) CanvasHelper.fillMusicFontSymbolSafe(canvas, x, y + xTopOffset, 1, MusicFontSymbol.FretboardX, true);
 			else if (fret === 0) CanvasHelper.fillMusicFontSymbolSafe(canvas, x, y + oTopOffset, 1, MusicFontSymbol.FretboardO, true);
-			else {
-				fret -= this._chord.firstFret - 1;
-				canvas.fillText(fret.toString(), x, y);
-			}
+			else canvas.fillText(fret.toString(), x, y);
 		}
 		cy += this._fretRow;
 		for (let i = 0; i < this._chord.strings.length; i++) {
@@ -72062,7 +72062,7 @@ class GpifWriter {
 					const fretNode = diagram.addElement("Fret");
 					const chordString = chord.strings.length - 1 - i;
 					fretNode.attributes.set("string", chordString.toString());
-					fretNode.attributes.set("fret", (chordFret - chord.firstFret + 1).toString());
+					fretNode.attributes.set("fret", (chordFret === 0 ? 0 : chordFret - chord.firstFret + 1).toString());
 					if (!fretToStrings.has(chordFret)) {
 						fretToStrings.set(chordFret, []);
 						frets.push(chordFret);
