@@ -41,6 +41,21 @@ describe('Gp7ExporterTest', () => {
         return new Gp7Exporter().export(score, null);
     }
 
+    it('chord-diagram-open-strings-up-the-neck', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\chord ("A9" 12 0 12 11 12 x) { firstfret 10 }
+            .
+            3.3 {ch "A9"}
+        `);
+        const exported = exportGp7(score);
+        expect(readExportedGpif(exported)).toContain('<Fret string="4" fret="0"');
+
+        const chord =
+            prepareImporterWithBytes(exported).readScore().tracks[0].staves[0].bars[0].voices[0].beats[0].chord!;
+        expect(chord.firstFret).toBe(10);
+        expect(chord.strings.join(',')).toBe('12,0,12,11,12,-1');
+    });
+
     function readExportedGpif(buffer: Uint8Array): string {
         const settings = new Settings();
         const zip = new ZipReader(ByteBuffer.fromBuffer(buffer), settings.importer.maxDecodingBufferSize).read();

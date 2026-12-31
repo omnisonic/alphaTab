@@ -323,6 +323,20 @@ describe('EffectsAndAnnotationsTests', () => {
         );
     });
 
+    it('chord-diagrams-open-strings-up-the-neck', async () => {
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\chord ("C7" 3 0 3 2 3 x)
+            \\chord ("E7" 7 0 7 6 7 x) { firstfret 5 }
+            \\chord ("A9" 12 0 12 11 12 x) { firstfret 10 }
+            \\chord ("E" 4 5 4 6 7 0) { firstfret 4 }
+            .
+            3.3 {ch "C7"} 3.3 {ch "E7"} 3.3 {ch "A9"} 3.3 {ch "E"}
+        `,
+            'test-data/visual-tests/effects-and-annotations/chord-diagrams-open-strings-up-the-neck.png'
+        );
+    });
+
     it('inscore-chord-diagrams', async () => {
         await VisualTestHelper.runVisualTestTex(
             `
@@ -669,8 +683,7 @@ describe('EffectsAndAnnotationsTests', () => {
             await test('score-only', '\\track "T" \\staff {score} :4 5.3{h} 7.3{h} 5.3{sl} 7.3'));
 
         // Tab-only — confirms TabSlurGlyph paints labels in isolation.
-        it('tab-only', async () =>
-            await test('tab-only', '\\track "T" \\staff {tabs} :4 5.3{h} 7.3{h} 5.3{sl} 7.3'));
+        it('tab-only', async () => await test('tab-only', '\\track "T" \\staff {tabs} :4 5.3{h} 7.3{h} 5.3{sl} 7.3'));
 
         // Labels disabled via NotationSettings — arcs still render but
         // without H/P/sl. text above them.

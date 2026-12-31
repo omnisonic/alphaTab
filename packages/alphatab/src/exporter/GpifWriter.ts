@@ -1361,7 +1361,11 @@ export class GpifWriter {
                         const fretNode = diagram.addElement('Fret');
                         const chordString = chord.strings.length - 1 - i;
                         fretNode.attributes.set('string', chordString.toString());
-                        fretNode.attributes.set('fret', (chordFret - chord.firstFret + 1).toString());
+                        // open strings are always written as 0, independent of the base fret
+                        fretNode.attributes.set(
+                            'fret',
+                            (chordFret === 0 ? 0 : chordFret - chord.firstFret + 1).toString()
+                        );
                         if (!fretToStrings.has(chordFret)) {
                             fretToStrings.set(chordFret, []);
                             frets.push(chordFret);

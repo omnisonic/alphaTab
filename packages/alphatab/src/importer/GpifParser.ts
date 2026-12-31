@@ -1089,8 +1089,9 @@ export class GpifParser {
             switch (c.localName) {
                 case 'Fret':
                     const guitarString: number = GpifParser._parseIntSafe(c.getAttribute('string'), 0);
-                    chord.strings[stringCount - guitarString - 1] =
-                        baseFret + GpifParser._parseIntSafe(c.getAttribute('fret'), 0);
+                    const diagramFret: number = GpifParser._parseIntSafe(c.getAttribute('fret'), 0);
+                    // frets are relative to the base fret, except 0 which is always the open string
+                    chord.strings[stringCount - guitarString - 1] = diagramFret === 0 ? 0 : baseFret + diagramFret;
                     break;
                 case 'Fingering':
                     const existingFingers: Map<Fingers, boolean> = new Map<Fingers, boolean>();

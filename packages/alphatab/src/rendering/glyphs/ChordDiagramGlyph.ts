@@ -15,6 +15,7 @@ export class ChordDiagramGlyph extends EffectGlyph {
     private _textRow: number = 0;
     private _fretRow: number = 0;
     private _firstFretSpacing: number = 0;
+    private _stringSpacing: number = 0;
     private _center: boolean;
     private _fontElement: NotationElement;
 
@@ -35,8 +36,13 @@ export class ChordDiagramGlyph extends EffectGlyph {
         this.width = 2 * this.renderer.smuflMetrics.chordDiagramPaddingX;
 
         if (this.renderer.settings.notation.isNotationElementVisible(NotationElement.ChordDiagramFretboardNumbers)) {
+            // the numbers above the grid are the real frets, two digits need more room to not run into each other
+            this._stringSpacing =
+                this.renderer.smuflMetrics.chordDiagramStringSpacing *
+                (this._chord.strings.some(f => f >= 10) ? 1.5 : 1);
             if (this._chord.firstFret > 1) {
-                this._firstFretSpacing = this.renderer.smuflMetrics.chordDiagramFretSpacing;
+                this._firstFretSpacing =
+                    this.renderer.smuflMetrics.chordDiagramFretSpacing * (this._chord.firstFret >= 10 ? 1.5 : 1);
             } else {
                 this._firstFretSpacing = 0;
             }
@@ -44,9 +50,7 @@ export class ChordDiagramGlyph extends EffectGlyph {
                 this._fretRow +
                 ChordDiagramGlyph._frets * this.renderer.smuflMetrics.chordDiagramFretSpacing +
                 2 * this.renderer.smuflMetrics.chordDiagramPaddingY;
-            this.width +=
-                this._firstFretSpacing +
-                (this._chord.strings.length - 1) * this.renderer.smuflMetrics.chordDiagramStringSpacing;
+            this.width += this._firstFretSpacing + (this._chord.strings.length - 1) * this._stringSpacing;
         } else if (this._chord.showName) {
             const canvas = this.renderer.scoreRenderer.canvas!;
             canvas.font = font;
@@ -87,7 +91,7 @@ export class ChordDiagramGlyph extends EffectGlyph {
         cy += this._textRow;
 
         const res: RenderingResources = this.renderer.resources;
-        const stringSpacing: number = this.renderer.smuflMetrics.chordDiagramStringSpacing;
+        const stringSpacing: number = this._stringSpacing;
         const fretSpacing: number = this.renderer.smuflMetrics.chordDiagramFretSpacing;
         const circleHeight = res.engravingSettings.glyphHeights.get(MusicFontSymbol.FretboardFilledCircle)!;
         const circleTopOffset = res.engravingSettings.glyphTop.get(MusicFontSymbol.FretboardFilledCircle)!;
@@ -100,13 +104,12 @@ export class ChordDiagramGlyph extends EffectGlyph {
         for (let i: number = 0; i < this._chord.strings.length; i++) {
             const x: number = cx + i * stringSpacing;
             const y: number = cy + this._fretRow / 2;
-            let fret: number = this._chord.strings[this._chord.strings.length - i - 1];
+            const fret: number = this._chord.strings[this._chord.strings.length - i - 1];
             if (fret < 0) {
                 CanvasHelper.fillMusicFontSymbolSafe(canvas, x, y + xTopOffset, 1, MusicFontSymbol.FretboardX, true);
             } else if (fret === 0) {
                 CanvasHelper.fillMusicFontSymbolSafe(canvas, x, y + oTopOffset, 1, MusicFontSymbol.FretboardO, true);
             } else {
-                fret -= this._chord.firstFret - 1;
                 canvas.fillText(fret.toString(), x, y);
             }
         }
